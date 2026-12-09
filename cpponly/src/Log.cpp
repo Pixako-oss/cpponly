@@ -1,7 +1,7 @@
 #include "cpponly/Log.hpp"
 
-#include <chrono>
-#include <format>
+#include "cpponly/Clock.hpp"
+
 #include <iostream>
 #include <mutex>
 
@@ -17,9 +17,9 @@ void Log::error(std::string_view message) {
 
 void Log::write(std::string_view level, std::string_view message) {
     static std::mutex mutex;
-    const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+    const auto now = Clock::utcTimestamp();
     std::lock_guard lock(mutex);
-    std::clog << std::format("[{:%F %T}] {} {}", now, level, message) << std::endl;
+    std::clog << "[" << now << "] " << level << " " << message << std::endl;
 }
 
 }

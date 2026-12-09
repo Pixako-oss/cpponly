@@ -40,6 +40,7 @@ endif()
 add_library(cpponly
     src/App.cpp
     src/BeastServer.cpp
+    src/Clock.cpp
     src/Config.cpp
     src/Cookie.cpp
     src/CsrfMiddleware.cpp

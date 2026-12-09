@@ -1,14 +1,13 @@
 #pragma once
 
 #include <algorithm>
-#include <chrono>
-#include <format>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <set>
 #include <string>
 #include <vector>
 
+#include "cpponly/Clock.hpp"
 #include "cpponly/HttpError.hpp"
 #include "cpponly/Request.hpp"
 #include "cpponly/db/Database.hpp"
@@ -263,7 +262,7 @@ public:
             return self();
         }
         if (usesTimestamps()) {
-            const auto now = std::format("{:%F %T}", std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+            const auto now = Clock::utcTimestamp();
             if (!persisted) {
                 set("created_at", now);
             }

@@ -4,7 +4,18 @@
 
 namespace only::live {
 
-LiveReload::LiveReload(Broadcaster& broadcaster, std::vector<std::filesystem::path> directories, std::chrono::milliseconds interval) : broadcaster(broadcaster), directories(std::move(directories)), interval(interval), worker([this](std::stop_token stop) { watch(stop); }) {}
+LiveReload::LiveReload(Broadcaster& broadcaster, std::vector<std::filesystem::path> directories, std::chrono::milliseconds interval) : broadcaster(broadcaster), directories(std::move(directories)), interval(interval), worker([this] { watch(); }) {}
+
+LiveReload::~LiveReload() {
+    {
+        std::lock_guard lock(mutex);
+        stopping = true;
+    }
+    wakeup.notify_all();
+    if (worker.joinable()) {
+        worker.join();
+    }
+}
 
 std::size_t LiveReload::fingerprint(const std::vector<std::filesystem::path>& directories) {
     std::size_t hash = 0;
@@ -24,10 +35,15 @@ std::size_t LiveReload::fingerprint(const std::vector<std::filesystem::path>& di
     return hash;
 }
 
-void LiveReload::watch(std::stop_token stop) {
+void LiveReload::watch() {
     auto last = fingerprint(directories);
-    while (!stop.stop_requested()) {
-        std::this_thread::sleep_for(interval);
+    for (;;) {
+        {
+            std::unique_lock lock(mutex);
+            if (wakeup.wait_for(lock, interval, [this] { return stopping; })) {
+                return;
+            }
+        }
         const auto current = fingerprint(directories);
         if (current != last) {
             last = current;
