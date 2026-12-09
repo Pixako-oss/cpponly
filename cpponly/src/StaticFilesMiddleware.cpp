@@ -19,7 +19,11 @@ Response StaticFilesMiddleware::handle(Request& request, const Next& next) {
     std::ifstream input(*file, std::ios::binary);
     std::ostringstream buffer;
     buffer << input.rdbuf();
-    return Response(200, buffer.str(), mimeType(*file));
+    Response response(200, buffer.str(), mimeType(*file));
+    if (request.path().rfind("/build/", 0) == 0) {
+        response.header("Cache-Control", "public, max-age=31536000, immutable");
+    }
+    return response;
 }
 
 std::optional<std::filesystem::path> StaticFilesMiddleware::resolve(const std::string& path) const {

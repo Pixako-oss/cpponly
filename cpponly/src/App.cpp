@@ -3,12 +3,16 @@
 #include <algorithm>
 
 #include "cpponly/BeastServer.hpp"
+#include "cpponly/HttpError.hpp"
 #include "cpponly/Log.hpp"
 
 namespace only {
 
 App::App(Config config) : settings(std::move(config)), views(settings.root() / settings.get("VIEW_PATH", "views")) {
     views.share("app_name", settings.get("APP_NAME", "cpponly"));
+    views.setManifest(settings.root() / "public" / "build" / "manifest.json");
+    container.instance<Config>(std::make_shared<Config>(settings));
+    container.instance<live::Broadcaster>(broadcaster);
 }
 
 Router& App::router() {
@@ -23,6 +27,24 @@ const Config& App::config() const {
     return settings;
 }
 
+Container& App::services() {
+    return container;
+}
+
+live::Broadcaster& App::live() {
+    return *broadcaster;
+}
+
+App& App::enableLive() {
+    auto hub = broadcaster;
+    routes.get("/_live", [hub](Request& request) { return hub->subscribe(request); });
+    routes.get("/_cpponly/live.js", [](Request&) { Response response(200, live::Broadcaster::clientScript(), "text/javascript; charset=utf-8"); response.header("Cache-Control", "no-cache"); return response; });
+    if (!settings.isProduction() && settings.getBool("LIVE_RELOAD", true) && !reloader) {
+        reloader = std::make_unique<live::LiveReload>(*broadcaster, std::vector<std::filesystem::path>{views.root(), settings.root() / "public"});
+    }
+    return *this;
+}
+
 App& App::use(std::shared_ptr<Middleware> value) {
     middleware.push_back(std::move(value));
     return *this;
@@ -31,6 +53,11 @@ App& App::use(std::shared_ptr<Middleware> value) {
 Response App::handle(Request& request) {
     try {
         return run(request, 0);
+    } catch (const HttpError& error) {
+        if (error.status() == 404) {
+            return notFound(request);
+        }
+        return Response::text(error.what(), error.status());
     } catch (const std::exception& error) {
         Log::error(request.method() + " " + request.path() + " failed: " + error.what());
         return serverError(error);

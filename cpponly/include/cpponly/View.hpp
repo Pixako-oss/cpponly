@@ -17,12 +17,15 @@ public:
     bool exists(const std::string& name) const;
     void share(const std::string& key, nlohmann::json value);
     const std::filesystem::path& root() const;
+    void setManifest(std::filesystem::path file);
+    std::string asset(const std::string& name) const;
 
 private:
     std::filesystem::path resolve(const std::string& name) const;
 
     std::filesystem::path rootPath;
     nlohmann::json shared = nlohmann::json::object();
+    std::filesystem::path manifest;
 };
 
 }

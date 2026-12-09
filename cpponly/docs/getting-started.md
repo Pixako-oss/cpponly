@@ -40,7 +40,9 @@ only run
 | `only new <name> [dir]` | Create a website from the skeleton |
 | `only setup` | Create `.env` from `.env.example` with a new `APP_KEY` (same job as `php only setup`) |
 | `only key` | Print a new random `APP_KEY` |
-| `only build [--release]` | `cmake --preset` then `cmake --build --preset` |
+| `only build [--release]` | Build assets, then `cmake --preset` and `cmake --build --preset` |
+| `only assets` | Minify `assets/` into `public/build/` |
+| `only migrate` | Run new `database/migrations/*.sql` files |
 | `only run [--release]` | Build, then start the site |
 | `only add <port>` | Add a vcpkg port to `vcpkg.json` |
 

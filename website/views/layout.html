@@ -4,7 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}{{ app_name }}{% endblock %}</title>
-    <link rel="stylesheet" href="/app.css">
+    <link rel="stylesheet" href="{{ asset("app.css") }}">
+    <script src="{{ asset("app.js") }}" defer></script>
+    <script src="/_cpponly/live.js" data-channels="{% block channels %}{% endblock %}" defer></script>
 </head>
 <body>
 {% block content %}{% endblock %}

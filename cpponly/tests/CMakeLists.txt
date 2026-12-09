@@ -3,7 +3,11 @@ find_package(Catch2 3 REQUIRED)
 add_executable(cpponly_tests
     AppTest.cpp
     ConfigTest.cpp
+    LiveTest.cpp
     MiddlewareTest.cpp
+    ModelTest.cpp
+    MySqlTest.cpp
+    QueryTest.cpp
     RequestTest.cpp
     RouterTest.cpp
     ServerTest.cpp
@@ -14,7 +18,7 @@ target_link_libraries(cpponly_tests PRIVATE cpponly::cpponly Catch2::Catch2WithM
 target_compile_definitions(cpponly_tests PRIVATE CPPONLY_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 include(Catch)
-catch_discover_tests(cpponly_tests)
+catch_discover_tests(cpponly_tests PROPERTIES SKIP_RETURN_CODE 4)
 
 if(CPPONLY_BUILD_CLI)
     add_executable(cpponly_cli_tests cli/CliTest.cpp)

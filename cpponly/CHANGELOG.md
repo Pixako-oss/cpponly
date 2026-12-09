@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+- MySQL and MariaDB support (Boost.MySQL): connection pool, transactions, prepared statements only.
+- Query builder and `Model<T>` with find, where chains, create, fill (fillable only), save of changed columns, remove, timestamps, hidden columns and `findOrFail` as a 404.
+- `HttpError` exceptions map to responses; `Container` for services.
+- Live-updating pages over server-sent events: `app.enableLive()`, `data-live` regions, `patch`, `refresh`, `reload`, and auto-reload during development.
+- Asset pipeline: `only assets` (and `only build`) minifies CSS and JavaScript into hashed files with a manifest, and `asset()` in templates.
+- `only migrate` runs SQL migrations once each.
+- Website example: live click counter and a database guestbook.
+- 70 tests, including a real MariaDB test in CI.
+
 ## 0.1.0
 
 First release of cpponly, the C++20 rewrite of Phponly.

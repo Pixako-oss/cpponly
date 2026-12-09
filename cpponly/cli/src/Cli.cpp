@@ -33,7 +33,7 @@ int Cli::run(const std::vector<std::string>& args, std::ostream& out, std::ostre
 
 Cli Cli::standard() {
     Cli cli;
-    cli.add(std::make_unique<NewCommand>()).add(std::make_unique<SetupCommand>()).add(std::make_unique<KeyCommand>()).add(std::make_unique<BuildCommand>()).add(std::make_unique<RunCommand>()).add(std::make_unique<AddCommand>());
+    cli.add(std::make_unique<NewCommand>()).add(std::make_unique<SetupCommand>()).add(std::make_unique<KeyCommand>()).add(std::make_unique<BuildCommand>()).add(std::make_unique<RunCommand>()).add(std::make_unique<AddCommand>()).add(std::make_unique<AssetsCommand>()).add(std::make_unique<MigrateCommand>());
     return cli;
 }
 

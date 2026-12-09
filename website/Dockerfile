@@ -3,6 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /src
 COPY cpponly cpponly
 COPY website website
+RUN cmake -S cpponly -B /cpponly -G Ninja -DCMAKE_BUILD_TYPE=Release -DCPPONLY_BUILD_TESTS=OFF && cmake --build /cpponly --target only && cd website && /cpponly/only assets
 RUN cmake -S website -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build /build
 
 FROM ubuntu:24.04
@@ -10,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libssl3t64 && r
 WORKDIR /app
 COPY --from=build /build/website /app/website
 COPY website/views /app/views
-COPY website/public /app/public
+COPY --from=build /src/website/public /app/public
 USER cpponly
 ENV APP_ENV=production APP_HOST=0.0.0.0 APP_PORT=8080
 EXPOSE 8080

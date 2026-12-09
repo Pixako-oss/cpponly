@@ -1,0 +1,3 @@
+{% if length(messages) == 0 %}<li>No messages yet.</li>{% endif %}
+{% for message in messages %}<li><strong>{{ message.author }}</strong>: {{ message.body }}</li>
+{% endfor %}

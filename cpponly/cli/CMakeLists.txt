@@ -1,5 +1,10 @@
 add_library(cpponly_cli STATIC
     src/AddCommand.cpp
+    src/AssetBuilder.cpp
+    src/AssetsCommand.cpp
+    src/CssMinifier.cpp
+    src/JsMinifier.cpp
+    src/MigrateCommand.cpp
     src/BuildCommand.cpp
     src/Cli.cpp
     src/KeyCommand.cpp

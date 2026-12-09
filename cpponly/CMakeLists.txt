@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(cpponly VERSION 0.1.0 LANGUAGES CXX)
+project(cpponly VERSION 0.2.0 LANGUAGES CXX)
 
 option(CPPONLY_BUILD_TESTS "Build the cpponly test suite" ${PROJECT_IS_TOP_LEVEL})
 option(CPPONLY_INSTALL "Generate the cpponly install and package config" ${PROJECT_IS_TOP_LEVEL})
@@ -57,12 +57,20 @@ add_library(cpponly
     src/StaticFilesMiddleware.cpp
     src/UrlCodec.cpp
     src/View.cpp
+    src/db/Database.cpp
+    src/db/Identifier.cpp
+    src/db/MySqlConnection.cpp
+    src/db/Query.cpp
+    src/db/Value.cpp
+    src/live/Broadcaster.cpp
+    src/live/EventStream.cpp
+    src/live/LiveReload.cpp
 )
 add_library(cpponly::cpponly ALIAS cpponly)
 
 target_compile_features(cpponly PUBLIC cxx_std_20)
 target_include_directories(cpponly PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-target_link_libraries(cpponly PUBLIC nlohmann_json::nlohmann_json PRIVATE Boost::headers OpenSSL::Crypto Threads::Threads $<BUILD_INTERFACE:pantor::inja>)
+target_link_libraries(cpponly PUBLIC nlohmann_json::nlohmann_json PRIVATE Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads $<BUILD_INTERFACE:pantor::inja>)
 
 if(MSVC)
     target_compile_options(cpponly PRIVATE /W4 /permissive-)

@@ -17,6 +17,9 @@ Each problem found in Phponly is closed by a design rule and covered by a test.
 | No error handling | Exceptions become 500; details only outside production | `AppTest` |
 | No security headers | `nosniff`, `DENY`, referrer policy, CSP | `MiddlewareTest` |
 | Static files | `public/` only; `..` and escapes refused | `MiddlewareTest` |
+| SQL injection | Prepared statements only; validated identifiers and operators | `QueryTest`, `MySqlTest` |
+| Mass assignment | `fill()` copies only `fillable` columns | `ModelTest` |
+| Live channels | Names validated; slow subscribers dropped after 1,000 queued events | `LiveTest` |
 
 The query, `.env` and request parsers also have libFuzzer targets (`cmake --preset fuzz`).
 

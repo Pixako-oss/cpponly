@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "cpponly/Log.hpp"
+#include "cpponly/live/EventStream.hpp"
 
 namespace only {
 
@@ -51,6 +52,58 @@ Response limitError(const beast::error_code& error) {
     return Response::text("Bad Request", 400);
 }
 
+asio::awaitable<void> streamEvents(beast::tcp_stream& stream, const Response& response, unsigned version, ServerLimits limits) {
+    http::response<http::empty_body> head{static_cast<http::status>(response.status()), version};
+    for (const auto& [name, value] : response.headers()) {
+        head.insert(name, value);
+    }
+    head.set(http::field::server, "cpponly");
+    head.keep_alive(false);
+    http::response_serializer<http::empty_body> serializer{head};
+    stream.expires_after(limits.timeout);
+    auto [headError, headBytes] = co_await http::async_write_header(stream, serializer, asio::as_tuple(asio::use_awaitable));
+    const auto events = response.stream();
+    if (headError) {
+        events->close();
+        co_return;
+    }
+    auto executor = co_await asio::this_coro::executor;
+    auto timer = std::make_shared<asio::steady_timer>(executor);
+    auto pending = std::make_shared<bool>(false);
+    events->onWake([timer, pending, executor] { asio::post(executor, [timer, pending] { *pending = true; timer->cancel(); }); });
+    for (;;) {
+        bool failed = false;
+        for (const auto& frame : events->drain()) {
+            stream.expires_after(limits.timeout);
+            auto [writeError, written] = co_await asio::async_write(stream, asio::buffer(frame), asio::as_tuple(asio::use_awaitable));
+            if (writeError) {
+                failed = true;
+                break;
+            }
+        }
+        if (failed || events->closed()) {
+            break;
+        }
+        if (*pending) {
+            *pending = false;
+            continue;
+        }
+        stream.expires_never();
+        timer->expires_after(std::chrono::seconds(15));
+        auto [waitError] = co_await timer->async_wait(asio::as_tuple(asio::use_awaitable));
+        if (!waitError) {
+            stream.expires_after(limits.timeout);
+            static const std::string ping = ": ping\n\n";
+            auto [pingError, pinged] = co_await asio::async_write(stream, asio::buffer(ping), asio::as_tuple(asio::use_awaitable));
+            if (pingError) {
+                break;
+            }
+        }
+    }
+    events->onWake(nullptr);
+    events->close();
+}
+
 asio::awaitable<void> serve(beast::tcp_stream stream, const Handler& handler, ServerLimits limits) {
     beast::flat_buffer buffer;
     for (;;) {
@@ -75,6 +128,10 @@ asio::awaitable<void> serve(beast::tcp_stream stream, const Handler& handler, Se
             response = handler(incoming);
         } catch (const std::exception& error) {
             Log::error(std::string("Unhandled error: ") + error.what());
+        }
+        if (response.stream()) {
+            co_await streamEvents(stream, response, request.version(), limits);
+            break;
         }
         auto message = toMessage(response, request.version(), keepAlive, request.method() == http::verb::head);
         stream.expires_after(limits.timeout);

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cctype>
 
+#include "cpponly/live/EventStream.hpp"
+
 namespace only {
 
 Response::Response(int status, std::string body, std::string contentType) : statusCode(status), content(std::move(body)) {
@@ -25,6 +27,18 @@ Response Response::redirect(const std::string& location, int status) {
     Response response(status, "", "text/plain; charset=utf-8");
     response.header("Location", location);
     return response;
+}
+
+Response Response::eventStream(std::shared_ptr<live::EventStream> stream) {
+    Response response(200, "", "text/event-stream");
+    response.header("Cache-Control", "no-cache");
+    response.header("X-Accel-Buffering", "no");
+    response.events = std::move(stream);
+    return response;
+}
+
+const std::shared_ptr<live::EventStream>& Response::stream() const {
+    return events;
 }
 
 int Response::status() const {

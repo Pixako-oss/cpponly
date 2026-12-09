@@ -12,6 +12,22 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: cpponly_test
+          MARIADB_USER: cpponly
+          MARIADB_PASSWORD: cpponly
+          MARIADB_RANDOM_ROOT_PASSWORD: "1"
+        ports: ["3306:3306"]
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-retries=20
+    env:
+      CPPONLY_TEST_MYSQL: "1"
+      DB_HOST: 127.0.0.1
+      DB_DATABASE: cpponly_test
+      DB_USERNAME: cpponly
+      DB_PASSWORD: cpponly
     strategy:
       matrix:
         preset: [dev, asan]
@@ -31,7 +47,7 @@ jobs:
         working-directory: website
 
   macos:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies

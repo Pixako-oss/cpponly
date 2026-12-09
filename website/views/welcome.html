@@ -1,5 +1,6 @@
 {% extends "layout.html" %}
 {% block title %}Welcome{% endblock %}
+{% block channels %}{{ live_channels }}{% endblock %}
 {% block content %}
 <div class="welcome-container">
     <h1>Welcome to {{ app_name }}!</h1>
@@ -9,5 +10,25 @@
         <input type="text" name="name" placeholder="Your name" maxlength="64">
         <button type="submit">Say hi</button>
     </form>
+    <div class="panel">
+        <h2>Live counter</h2>
+        <p data-live="clicks">{% include "partials/clicks.html" %}</p>
+        <form method="post" action="/click" data-live-submit>
+            <input type="hidden" name="_token" value="{{ csrf_token }}">
+            <button type="submit">Click</button>
+        </form>
+    </div>
+    {% if guestbook %}
+    <div class="panel">
+        <h2>Guestbook</h2>
+        <ul class="messages" data-live="messages">{% include "partials/messages.html" %}</ul>
+        <form method="post" action="/messages" data-live-submit>
+            <input type="hidden" name="_token" value="{{ csrf_token }}">
+            <input type="text" name="author" placeholder="Name" maxlength="64">
+            <input type="text" name="body" placeholder="Message" maxlength="500">
+            <button type="submit">Post</button>
+        </form>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}

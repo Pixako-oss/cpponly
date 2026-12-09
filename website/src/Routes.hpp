@@ -4,6 +4,7 @@
 
 namespace website {
 
+void registerServices(only::App& app);
 void registerRoutes(only::App& app);
 
 }
