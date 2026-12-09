@@ -1,0 +1,21 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {"name": "dev", "generator": "Ninja", "binaryDir": "${sourceDir}/build/dev", "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug"}},
+    {"name": "release", "generator": "Ninja", "binaryDir": "${sourceDir}/build/release", "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}},
+    {"name": "asan", "inherits": "dev", "binaryDir": "${sourceDir}/build/asan", "cacheVariables": {"CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer"}},
+    {"name": "fuzz", "generator": "Ninja", "binaryDir": "${sourceDir}/build/fuzz", "environment": {"CXX": "clang++"}, "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo", "CPPONLY_BUILD_FUZZERS": "ON", "CPPONLY_BUILD_TESTS": "OFF", "CPPONLY_BUILD_CLI": "OFF", "CMAKE_CXX_FLAGS": "-fsanitize=fuzzer-no-link,address,undefined"}},
+    {"name": "vcpkg", "inherits": "dev", "binaryDir": "${sourceDir}/build/vcpkg", "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake", "cacheVariables": {"VCPKG_MANIFEST_FEATURES": "tests"}}
+  ],
+  "buildPresets": [
+    {"name": "dev", "configurePreset": "dev"},
+    {"name": "release", "configurePreset": "release"},
+    {"name": "asan", "configurePreset": "asan"},
+    {"name": "fuzz", "configurePreset": "fuzz"},
+    {"name": "vcpkg", "configurePreset": "vcpkg"}
+  ],
+  "testPresets": [
+    {"name": "dev", "configurePreset": "dev", "output": {"outputOnFailure": true}},
+    {"name": "asan", "configurePreset": "asan", "output": {"outputOnFailure": true}}
+  ]
+}

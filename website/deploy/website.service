@@ -1,0 +1,29 @@
+[Unit]
+Description=cpponly website
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cpponly
+Group=cpponly
+WorkingDirectory=/srv/website
+EnvironmentFile=/srv/website/.env
+ExecStart=/srv/website/website /srv/website
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target

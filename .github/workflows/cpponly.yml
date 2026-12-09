@@ -1,0 +1,61 @@
+name: cpponly
+
+on:
+  push:
+    paths: ["cpponly/**", "website/**", ".github/workflows/cpponly.yml"]
+  pull_request:
+    paths: ["cpponly/**", "website/**", ".github/workflows/cpponly.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        preset: [dev, asan]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libboost-dev nlohmann-json3-dev libssl-dev catch2
+      - name: Build cpponly and the only CLI
+        run: cmake --preset ${{ matrix.preset }} && cmake --build --preset ${{ matrix.preset }}
+        working-directory: cpponly
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+        working-directory: cpponly
+      - name: Build website against cpponly
+        if: matrix.preset == 'dev'
+        run: cmake --preset dev && cmake --build --preset dev
+        working-directory: website
+
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: brew install ninja boost nlohmann-json openssl catch2
+      - name: Build and test
+        run: cmake --preset dev -DOPENSSL_ROOT_DIR=$(brew --prefix openssl) && cmake --build --preset dev && ctest --preset dev
+        working-directory: cpponly
+
+  fuzz:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build clang libclang-rt-18-dev libboost-dev nlohmann-json3-dev libssl-dev
+      - name: Build fuzzers
+        run: cmake --preset fuzz && cmake --build --preset fuzz
+        working-directory: cpponly
+      - name: Run each fuzzer for 60 seconds
+        run: for target in FuzzQuery FuzzDotEnv FuzzRequest; do ./build/fuzz/fuzz/$target -max_total_time=60; done
+        working-directory: cpponly
+
+  docker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -f website/Dockerfile -t cpponly-website .

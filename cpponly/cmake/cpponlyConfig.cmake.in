@@ -1,0 +1,10 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(Threads)
+find_dependency(OpenSSL)
+find_dependency(Boost 1.83 CONFIG)
+find_dependency(nlohmann_json 3.11 CONFIG)
+
+include("${CMAKE_CURRENT_LIST_DIR}/cpponlyTargets.cmake")
+check_required_components(cpponly)

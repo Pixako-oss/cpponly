@@ -1,0 +1,6 @@
+foreach(target IN ITEMS FuzzQuery FuzzDotEnv FuzzRequest)
+    add_executable(${target} ${target}.cpp)
+    target_link_libraries(${target} PRIVATE cpponly::cpponly)
+    target_compile_options(${target} PRIVATE -fsanitize=fuzzer,address,undefined)
+    target_link_options(${target} PRIVATE -fsanitize=fuzzer,address,undefined)
+endforeach()
