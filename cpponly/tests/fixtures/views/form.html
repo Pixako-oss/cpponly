@@ -1,0 +1,1 @@
+<form>{% if existsIn(errors, "email") %}<p class="error">{{ errors.email.0 }}</p>{% endif %}<input name="email" value="{{ default(old.email, "") }}">{% if flash %}<p class="flash">{{ flash }}</p>{% endif %}</form>

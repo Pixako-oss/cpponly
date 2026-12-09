@@ -26,10 +26,13 @@ cpponly is the C++20 successor of Phponly: a small web framework shipped as a li
 - [Views](docs/views.md)
 - [Configuration](docs/configuration.md)
 - [Database, models and services](docs/database.md)
+- [Forms, validation, uploads and pagination](docs/forms.md)
+- [Users, login and rate limits](docs/auth.md)
 - [Live-updating pages](docs/live.md)
 - [CSS and JavaScript building](docs/assets.md)
 - [Security](docs/security.md)
 - [Deployment](docs/deployment.md)
+- [Performance](docs/performance.md)
 - [Changelog](CHANGELOG.md)
 
 ## Building

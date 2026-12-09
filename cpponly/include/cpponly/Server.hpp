@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <functional>
 #include <string>
 
 #include "cpponly/Handler.hpp"
@@ -21,6 +22,8 @@ public:
     virtual void wait() = 0;
     virtual void stop() = 0;
     virtual unsigned short port() const = 0;
+    virtual void onShutdown(std::function<void()> hook) = 0;
+    virtual void shutdown() = 0;
 };
 
 }

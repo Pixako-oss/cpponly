@@ -20,6 +20,7 @@ public:
     void patch(const std::string& channel, const std::string& target, const std::string& html);
     void refresh(const std::string& channel, const std::string& target);
     void reload();
+    void closeAll();
     std::size_t subscribers(const std::string& channel);
     static bool isChannelName(const std::string& name);
     static const std::string& clientScript();

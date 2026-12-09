@@ -47,3 +47,12 @@ TEST_CASE("asset() resolves hashed file names from the build manifest") {
     REQUIRE(view.asset("app.css") == "/build/app.1234abcd.css");
     REQUIRE(view.asset("missing.js") == "/build/missing.js");
 }
+
+TEST_CASE("views in subfolders extend layouts from the view root") {
+    for (const bool cached : {false, true}) {
+        only::View view(std::filesystem::path(CPPONLY_FIXTURES) / "views", cached);
+        const auto html = view.renderToString("nested/page", {{"name", "ok"}, {"app_name", "t"}});
+        REQUIRE(html.find("<body>nested ok</body>") != std::string::npos);
+        REQUIRE_THROWS(view.renderToString("nested/../../secret", {}));
+    }
+}

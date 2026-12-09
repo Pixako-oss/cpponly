@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <exception>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -19,6 +20,8 @@ namespace only {
 class App {
 public:
     explicit App(Config config);
+    App(const App&) = delete;
+    App& operator=(const App&) = delete;
 
     Router& router();
     View& view();
@@ -32,10 +35,14 @@ public:
     void listen(Server& server);
 
 private:
+    Response guarded(Request& request, const std::function<Response()>& action);
     Response run(Request& request, std::size_t index);
+    Response runRoute(Request& request, const RouteMatch& match, std::size_t index);
+    Response invalid(Request& request, const class ValidationError& error);
+    static std::string backPath(const Request& request);
     Response dispatch(Request& request);
     Response notFound(Request& request);
-    Response serverError(const std::exception& error) const;
+    Response serverError(Request& request, const std::exception& error) const;
 
     Config settings;
     Router routes;

@@ -29,6 +29,7 @@ public:
     void setStatus(int value);
     const std::string& body() const;
     void setBody(std::string value);
+    std::string takeBody();
 
     Response& header(const std::string& name, std::string value);
     Response& headerIfMissing(const std::string& name, std::string value);

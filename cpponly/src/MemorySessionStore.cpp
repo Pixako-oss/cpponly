@@ -26,6 +26,18 @@ void MemorySessionStore::save(const Session& session) {
     }
 }
 
+void MemorySessionStore::destroy(const std::string& id) {
+    std::lock_guard lock(mutex);
+    sessions.erase(id);
+}
+
+void MemorySessionStore::touch(const Session& session) {
+    std::lock_guard lock(mutex);
+    if (const auto found = sessions.find(session.id()); found != sessions.end()) {
+        found->second.expires = std::chrono::steady_clock::now() + lifetime;
+    }
+}
+
 std::size_t MemorySessionStore::size() {
     std::lock_guard lock(mutex);
     purgeExpired(std::chrono::steady_clock::now());

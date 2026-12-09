@@ -1,5 +1,6 @@
 #include "controllers/HomeController.hpp"
 
+#include <cpponly/Auth.hpp>
 #include <cpponly/HttpError.hpp>
 #include <cpponly/Session.hpp>
 
@@ -8,16 +9,16 @@ namespace website {
 HomeController::HomeController(const only::View& view, only::live::Broadcaster& live, std::shared_ptr<ClickCounter> counter, std::shared_ptr<GuestbookService> guestbook) : view(view), live(live), counter(std::move(counter)), guestbook(std::move(guestbook)) {}
 
 only::Response HomeController::index(only::Request& request) {
-    nlohmann::json data = {{"csrf_token", request.attribute("csrf_token").value_or("")}, {"name", request.session()->get("name").value_or("")}, {"clicks", counter->value()}, {"live_channels", "home"}, {"guestbook", guestbook != nullptr}, {"messages", nlohmann::json::array()}};
+    nlohmann::json data = {{"name", request.session()->get("name").value_or("")}, {"clicks", counter->value()}, {"live_channels", "home"}, {"guestbook", guestbook != nullptr}, {"messages", nlohmann::json::array()}, {"signed_in", only::Auth::check(request)}};
     if (guestbook) {
         data["messages"] = guestbook->latest();
     }
-    return view.render("welcome", data);
+    return view.render(request, "welcome", data);
 }
 
 only::Response HomeController::greet(only::Request& request) {
-    const auto name = request.input("name").value_or("");
-    request.session()->put("name", name.substr(0, 64));
+    const auto data = request.validate({{"name", "required|max:64"}});
+    request.session()->put("name", data["name"].get<std::string>());
     return only::Response::redirect("/", 303);
 }
 
@@ -31,7 +32,8 @@ only::Response HomeController::message(only::Request& request) {
     if (!guestbook) {
         throw only::HttpError(404, "Guestbook needs a database");
     }
-    guestbook->post(request.input("author").value_or(""), request.input("body").value_or(""));
+    const auto data = request.validate({{"author", "required|max:64"}, {"body", "required|max:500"}});
+    guestbook->post(data["author"].get<std::string>(), data["body"].get<std::string>(), only::Auth::id(request));
     return done(request);
 }
 

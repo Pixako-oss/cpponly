@@ -10,11 +10,15 @@ nlohmann::json GuestbookService::latest() const {
     return Message::query().latest("id").limit(10).toJson();
 }
 
-Message GuestbookService::post(const std::string& author, const std::string& body) {
+Message GuestbookService::post(const std::string& author, const std::string& body, const std::optional<std::string>& userId) {
     if (author.empty() || body.empty() || author.size() > 64 || body.size() > 500) {
         throw only::HttpError(422, "Name and message are required (64 and 500 characters at most)");
     }
-    auto message = Message::create({{"author", author}, {"body", body}});
+    only::db::Row values = {{"author", author}, {"body", body}};
+    if (userId) {
+        values["user_id"] = *userId;
+    }
+    auto message = Message::create(values);
     live.patch("home", "messages", view.renderToString("partials/messages", {{"messages", latest()}}));
     return message;
 }

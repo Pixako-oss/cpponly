@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0
+
+- Accounts: `Password` (scrypt hashes), `Auth::login`/`logout` with session id regeneration, `RequireAuthMiddleware`, route groups with prefixes and per-group middleware.
+- Sessions in MySQL (`MySqlSessionStore`); sessions are only written when changed.
+- Forms: JSON and multipart bodies, file uploads, `request.validate` with redirect-back or 422, old input, flash messages.
+- Models: `hasMany`, `hasOne`, `belongsTo`, `paginate`.
+- Graceful shutdown on SIGINT and SIGTERM, with shutdown hooks and `SHUTDOWN_GRACE`.
+- `RateLimitMiddleware`, `AccessLogMiddleware`, `TRUST_PROXY`, a `500` view in production.
+- Speed: template and manifest caching, static file cache with ETag and 304, prepared statement cache, optional handler pool (`WORKER_THREADS`), fewer copies and no regex per request. The example home page went from 17k to 26k+ req/s.
+- Views in subfolders can extend layouts from the view root.
+- Website example: register, sign in, account page with pagination, rate-limited login.
+- 91 tests.
+
 ## 0.2.0
 
 - MySQL and MariaDB support (Boost.MySQL): connection pool, transactions, prepared statements only.

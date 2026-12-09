@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <cctype>
 
+#include "cpponly/HttpError.hpp"
+#include "cpponly/Multipart.hpp"
 #include "cpponly/UrlCodec.hpp"
+#include "cpponly/Validator.hpp"
 
 namespace only {
 
@@ -17,6 +20,10 @@ Request::Request(std::string method, std::string target) : httpMethod(std::move(
         queryValues = UrlCodec::parseQuery(std::string_view(requestTarget).substr(question + 1));
     }
 }
+
+Request::~Request() = default;
+Request::Request(Request&&) noexcept = default;
+Request& Request::operator=(Request&&) noexcept = default;
 
 const std::string& Request::method() const {
     return httpMethod;
@@ -60,19 +67,115 @@ const std::string& Request::body() const {
 
 void Request::setBody(std::string value) {
     content = std::move(value);
+    formCache.reset();
+    jsonCache.reset();
+    multipartCache.reset();
+}
+
+std::string Request::contentType() const {
+    return lower(header("content-type").value_or(""));
+}
+
+const std::unordered_map<std::string, std::string>& Request::form() const {
+    if (!formCache) {
+        if (contentType().rfind("application/x-www-form-urlencoded", 0) == 0) {
+            formCache = UrlCodec::parseQuery(content);
+        } else if (contentType().rfind("multipart/form-data", 0) == 0) {
+            formCache = multipart().fields;
+        } else {
+            formCache.emplace();
+        }
+    }
+    return *formCache;
+}
+
+const MultipartData& Request::multipart() const {
+    if (!multipartCache) {
+        multipartCache = std::make_unique<MultipartData>();
+        if (const auto boundary = Multipart::boundary(header("content-type").value_or(""))) {
+            *multipartCache = Multipart::parse(content, *boundary);
+        }
+    }
+    return *multipartCache;
+}
+
+const nlohmann::json& Request::json() const {
+    if (!jsonCache) {
+        if (contentType().rfind("application/json", 0) != 0 || content.empty()) {
+            jsonCache = nlohmann::json::object();
+        } else {
+            jsonCache = nlohmann::json::parse(content, nullptr, false);
+            if (jsonCache->is_discarded()) {
+                jsonCache.reset();
+                throw HttpError(400, "Malformed JSON body");
+            }
+        }
+    }
+    return *jsonCache;
 }
 
 std::optional<std::string> Request::input(const std::string& key) const {
-    const auto type = header("content-type");
-    if (!type || lower(*type).rfind("application/x-www-form-urlencoded", 0) != 0) {
-        return std::nullopt;
+    if (contentType().rfind("application/json", 0) == 0) {
+        const auto& body = json();
+        if (!body.is_object() || !body.contains(key) || body.at(key).is_null()) {
+            return std::nullopt;
+        }
+        const auto& value = body.at(key);
+        return value.is_string() ? value.get<std::string>() : value.dump();
     }
-    const auto form = UrlCodec::parseQuery(content);
-    const auto found = form.find(key);
-    if (found == form.end()) {
+    const auto& fields = form();
+    const auto found = fields.find(key);
+    if (found == fields.end()) {
         return std::nullopt;
     }
     return found->second;
+}
+
+nlohmann::json Request::all() const {
+    auto result = nlohmann::json::object();
+    for (const auto& [key, value] : queryValues) {
+        result[key] = value;
+    }
+    if (contentType().rfind("application/json", 0) == 0) {
+        if (json().is_object()) {
+            for (const auto& [key, value] : json().items()) {
+                result[key] = value;
+            }
+        }
+        return result;
+    }
+    for (const auto& [key, value] : form()) {
+        result[key] = value;
+    }
+    return result;
+}
+
+std::optional<UploadedFile> Request::file(const std::string& name) const {
+    for (const auto& upload : multipart().files) {
+        if (upload.field() == name && !upload.filename().empty()) {
+            return upload;
+        }
+    }
+    return std::nullopt;
+}
+
+std::vector<UploadedFile> Request::files(const std::string& name) const {
+    std::vector<UploadedFile> result;
+    for (const auto& upload : multipart().files) {
+        if (upload.field() == name && !upload.filename().empty()) {
+            result.push_back(upload);
+        }
+    }
+    return result;
+}
+
+nlohmann::json Request::validate(const std::map<std::string, std::string>& rules) const {
+    return Validator::validate(all(), rules);
+}
+
+bool Request::wantsJson() const {
+    const auto accept = lower(header("accept").value_or(""));
+    return accept.find("application/json") != std::string::npos || header("x-live").has_value() || contentType().rfind("application/json", 0) == 0;
 }
 
 std::optional<std::string> Request::cookie(const std::string& name) const {
@@ -121,6 +224,22 @@ std::optional<std::string> Request::attribute(const std::string& name) const {
 
 void Request::setAttribute(const std::string& name, std::string value) {
     attributes[name] = std::move(value);
+}
+
+nlohmann::json& Request::shared() {
+    return viewData;
+}
+
+const nlohmann::json& Request::shared() const {
+    return viewData;
+}
+
+const std::string& Request::remoteAddress() const {
+    return remote;
+}
+
+void Request::setRemoteAddress(std::string value) {
+    remote = std::move(value);
 }
 
 Session* Request::session() const {

@@ -25,7 +25,24 @@ Router& Router::del(std::string pattern, Handler handler) {
 }
 
 Router& Router::add(std::string method, std::string pattern, Handler handler) {
-    routes.push_back(Route{std::move(method), split(pattern), std::move(handler)});
+    routes.push_back(Route{std::move(method), split(prefix + "/" + pattern), std::move(handler), groupMiddleware});
+    return *this;
+}
+
+Router& Router::group(const std::string& path, MiddlewareList middleware, const std::function<void(Router&)>& define) {
+    const auto savedPrefix = prefix;
+    const auto savedMiddleware = groupMiddleware;
+    prefix += "/" + path;
+    groupMiddleware.insert(groupMiddleware.end(), middleware.begin(), middleware.end());
+    try {
+        define(*this);
+    } catch (...) {
+        prefix = savedPrefix;
+        groupMiddleware = savedMiddleware;
+        throw;
+    }
+    prefix = savedPrefix;
+    groupMiddleware = savedMiddleware;
     return *this;
 }
 
@@ -40,6 +57,7 @@ RouteMatch Router::match(const std::string& method, const std::string& path) con
         }
         if (route.method == wanted) {
             result.handler = &route.handler;
+            result.middleware = &route.middleware;
             result.params = std::move(params);
             return result;
         }

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <nlohmann/json.hpp>
-#include <regex>
 
 namespace only::live {
 
@@ -78,9 +77,35 @@ std::size_t Broadcaster::subscribers(const std::string& channel) {
     return static_cast<std::size_t>(std::count_if(found->second.begin(), found->second.end(), [](const auto& weak) { const auto stream = weak.lock(); return stream && !stream->closed(); }));
 }
 
+void Broadcaster::closeAll() {
+    std::vector<std::shared_ptr<EventStream>> streams;
+    {
+        std::lock_guard lock(mutex);
+        for (auto& [name, list] : channels) {
+            for (const auto& weak : list) {
+                if (auto stream = weak.lock()) {
+                    streams.push_back(std::move(stream));
+                }
+            }
+        }
+        channels.clear();
+    }
+    for (const auto& stream : streams) {
+        stream->close();
+    }
+}
+
 bool Broadcaster::isChannelName(const std::string& name) {
-    static const std::regex pattern("^[A-Za-z0-9_.:-]{1,64}$");
-    return std::regex_match(name, pattern);
+    if (name.empty() || name.size() > 64) {
+        return false;
+    }
+    for (const char c : name) {
+        const bool allowed = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == ':' || c == '-';
+        if (!allowed) {
+            return false;
+        }
+    }
+    return true;
 }
 
 const std::string& Broadcaster::clientScript() {

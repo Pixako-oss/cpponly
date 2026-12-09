@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+{% block title %}Your account{% endblock %}
+{% block content %}
+<div class="panel auth">
+    {% if flash %}<p class="flash">{{ flash }}</p>{% endif %}
+    <h1>Hello, {{ user.name }}</h1>
+    <p>Signed in as {{ user.email }}.</p>
+    <h2>Your guestbook messages ({{ messages.total }})</h2>
+    <ul class="messages">
+    {% for message in messages.data %}<li>{{ message.body }}</li>{% endfor %}
+    {% if messages.total == 0 %}<li>Nothing yet. <a href="/">Write one</a>.</li>{% endif %}
+    </ul>
+    {% if messages.last_page > 1 %}<p class="pager">{% if messages.prev_page %}<a href="?page={{ messages.prev_page }}">Newer</a>{% endif %} Page {{ messages.page }} of {{ messages.last_page }} {% if messages.next_page %}<a href="?page={{ messages.next_page }}">Older</a>{% endif %}</p>{% endif %}
+    <form method="post" action="/logout">
+        <input type="hidden" name="_token" value="{{ csrf_token }}">
+        <button type="submit">Sign out</button>
+    </form>
+</div>
+{% endblock %}

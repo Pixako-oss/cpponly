@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(cpponly VERSION 0.2.0 LANGUAGES CXX)
+project(cpponly VERSION 0.3.0 LANGUAGES CXX)
 
 option(CPPONLY_BUILD_TESTS "Build the cpponly test suite" ${PROJECT_IS_TOP_LEVEL})
 option(CPPONLY_INSTALL "Generate the cpponly install and package config" ${PROJECT_IS_TOP_LEVEL})
@@ -24,6 +24,11 @@ include(FetchContent)
 find_package(Threads REQUIRED)
 find_package(OpenSSL REQUIRED)
 find_package(Boost 1.83 REQUIRED CONFIG)
+set(CPPONLY_BOOST_LIBRARIES Boost::headers)
+if(Boost_VERSION VERSION_GREATER_EQUAL 1.85)
+    find_package(Boost ${Boost_VERSION} EXACT REQUIRED CONFIG COMPONENTS charconv)
+    list(APPEND CPPONLY_BOOST_LIBRARIES Boost::charconv)
+endif()
 find_package(nlohmann_json 3.11 REQUIRED CONFIG)
 find_package(inja 3.5 CONFIG QUIET)
 
@@ -38,7 +43,9 @@ if(NOT inja_FOUND)
 endif()
 
 add_library(cpponly
+    src/AccessLogMiddleware.cpp
     src/App.cpp
+    src/Auth.cpp
     src/BeastServer.cpp
     src/Clock.cpp
     src/Config.cpp
@@ -47,7 +54,10 @@ add_library(cpponly
     src/DotEnv.cpp
     src/Log.cpp
     src/MemorySessionStore.cpp
+    src/Multipart.cpp
+    src/Password.cpp
     src/Random.cpp
+    src/RateLimitMiddleware.cpp
     src/Request.cpp
     src/Response.cpp
     src/Router.cpp
@@ -56,11 +66,14 @@ add_library(cpponly
     src/SessionMiddleware.cpp
     src/Signer.cpp
     src/StaticFilesMiddleware.cpp
+    src/UploadedFile.cpp
     src/UrlCodec.cpp
+    src/Validator.cpp
     src/View.cpp
     src/db/Database.cpp
     src/db/Identifier.cpp
     src/db/MySqlConnection.cpp
+    src/db/MySqlSessionStore.cpp
     src/db/Query.cpp
     src/db/Value.cpp
     src/live/Broadcaster.cpp
@@ -71,7 +84,7 @@ add_library(cpponly::cpponly ALIAS cpponly)
 
 target_compile_features(cpponly PUBLIC cxx_std_20)
 target_include_directories(cpponly PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-target_link_libraries(cpponly PUBLIC nlohmann_json::nlohmann_json PRIVATE Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads $<BUILD_INTERFACE:pantor::inja>)
+target_link_libraries(cpponly PUBLIC nlohmann_json::nlohmann_json PRIVATE ${CPPONLY_BOOST_LIBRARIES} OpenSSL::SSL OpenSSL::Crypto Threads::Threads $<BUILD_INTERFACE:pantor::inja>)
 
 if(MSVC)
     target_compile_options(cpponly PRIVATE /W4 /permissive-)

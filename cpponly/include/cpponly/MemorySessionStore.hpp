@@ -18,6 +18,8 @@ public:
 
     std::unique_ptr<Session> load(const std::string& id) override;
     void save(const Session& session) override;
+    void destroy(const std::string& id) override;
+    void touch(const Session& session) override;
     std::size_t size();
 
 private:

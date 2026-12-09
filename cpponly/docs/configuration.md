@@ -9,7 +9,14 @@ Settings come from `.env` in the site root, and real environment variables overr
 | `APP_KEY` | required | 32+ characters; signs session cookies (`only key` makes one) |
 | `APP_HOST` | `127.0.0.1` | Listen address |
 | `APP_PORT` | `8080` | Listen port |
-| `APP_THREADS` | CPU count | Server worker threads |
+| `APP_THREADS` | CPU count | Network threads |
+| `WORKER_THREADS` | `0` | Handler threads; `0` runs handlers on the network threads. Set it when handlers wait on slow queries or APIs |
+| `SHUTDOWN_GRACE` | `10` | Seconds to finish in-flight requests after SIGINT or SIGTERM |
+| `TRUST_PROXY` | `false` | Take the client address from the last `X-Forwarded-For` entry (only behind your own proxy) |
+| `VIEW_CACHE` | on in production | Parse each template once and keep it |
+| `SESSION_DRIVER` | `memory` | `database` keeps sessions in MySQL (the website example reads this) |
+| `SESSION_LIFETIME` | `120` | Session lifetime in minutes |
+| `ACCESS_LOG` | `true` | One log line per request (the website example reads this) |
 | `VIEW_PATH` | `views` | View folder, relative to the site root |
 | `MAX_BODY_BYTES` | `1048576` | Larger bodies get 413 |
 | `MAX_HEADER_BYTES` | `8192` | Larger headers get 431 |

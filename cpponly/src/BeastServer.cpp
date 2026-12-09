@@ -2,6 +2,8 @@
 
 #include <boost/asio.hpp>
 #include <boost/beast.hpp>
+#include <atomic>
+#include <functional>
 #include <optional>
 #include <thread>
 #include <vector>
@@ -27,14 +29,14 @@ Request toRequest(const http::request<http::string_body>& message) {
     return request;
 }
 
-http::response<http::string_body> toMessage(const Response& response, unsigned version, bool keepAlive, bool head) {
+http::response<http::string_body> toMessage(Response response, unsigned version, bool keepAlive, bool head) {
     http::response<http::string_body> message{static_cast<http::status>(response.status()), version};
     for (const auto& [name, value] : response.headers()) {
         message.insert(name, value);
     }
     message.set(http::field::server, "cpponly");
     message.keep_alive(keepAlive);
-    message.body() = response.body();
+    message.body() = response.takeBody();
     message.prepare_payload();
     if (head) {
         message.body().clear();
@@ -104,15 +106,31 @@ asio::awaitable<void> streamEvents(beast::tcp_stream& stream, const Response& re
     events->close();
 }
 
-asio::awaitable<void> serve(beast::tcp_stream stream, const Handler& handler, ServerLimits limits) {
+struct ServerState {
+    Handler handler;
+    ServerLimits limits;
+    std::optional<asio::thread_pool> workers;
+    std::atomic<std::size_t> inFlight = 0;
+    std::atomic<bool> draining = false;
+};
+
+asio::awaitable<Response> runOnWorkers(ServerState& state, Request& request) {
+    co_return state.handler(request);
+}
+
+asio::awaitable<void> serve(beast::tcp_stream stream, ServerState& state) {
     beast::flat_buffer buffer;
+    beast::error_code addressError;
+    const auto remote = stream.socket().remote_endpoint(addressError);
+    const auto address = addressError ? std::string() : remote.address().to_string();
+    const auto limits = state.limits;
     for (;;) {
         http::request_parser<http::string_body> parser;
         parser.header_limit(static_cast<std::uint32_t>(limits.headerBytes));
         parser.body_limit(limits.bodyBytes);
         stream.expires_after(limits.timeout);
         auto [readError, readBytes] = co_await http::async_read(stream, buffer, parser, asio::as_tuple(asio::use_awaitable));
-        if (readError == http::error::end_of_stream || readError == beast::error::timeout || readError == asio::error::eof || readError == asio::error::connection_reset) {
+        if (readError == http::error::end_of_stream || readError == beast::error::timeout || readError == asio::error::eof || readError == asio::error::connection_reset || readError == asio::error::operation_aborted) {
             break;
         }
         if (readError) {
@@ -121,21 +139,29 @@ asio::awaitable<void> serve(beast::tcp_stream stream, const Handler& handler, Se
             break;
         }
         auto request = parser.release();
-        const bool keepAlive = request.keep_alive();
         Request incoming = toRequest(request);
+        incoming.setRemoteAddress(address);
+        ++state.inFlight;
         Response response = Response::text("Internal Server Error", 500);
         try {
-            response = handler(incoming);
+            if (state.workers) {
+                response = co_await asio::co_spawn(state.workers->get_executor(), runOnWorkers(state, incoming), asio::use_awaitable);
+            } else {
+                response = state.handler(incoming);
+            }
         } catch (const std::exception& error) {
             Log::error(std::string("Unhandled error: ") + error.what());
         }
         if (response.stream()) {
+            --state.inFlight;
             co_await streamEvents(stream, response, request.version(), limits);
             break;
         }
-        auto message = toMessage(response, request.version(), keepAlive, request.method() == http::verb::head);
+        const bool keepAlive = request.keep_alive() && !state.draining;
+        auto message = toMessage(std::move(response), request.version(), keepAlive, request.method() == http::verb::head);
         stream.expires_after(limits.timeout);
         auto [writeError, writeBytes] = co_await http::async_write(stream, message, asio::as_tuple(asio::use_awaitable));
+        --state.inFlight;
         if (writeError || !keepAlive) {
             break;
         }
@@ -144,7 +170,7 @@ asio::awaitable<void> serve(beast::tcp_stream stream, const Handler& handler, Se
     stream.socket().shutdown(tcp::socket::shutdown_send, ignored);
 }
 
-asio::awaitable<void> accept(tcp::acceptor& acceptor, const Handler& handler, ServerLimits limits) {
+asio::awaitable<void> accept(tcp::acceptor& acceptor, ServerState& state) {
     for (;;) {
         auto [error, socket] = co_await acceptor.async_accept(asio::make_strand(acceptor.get_executor()), asio::as_tuple(asio::use_awaitable));
         if (error == asio::error::operation_aborted || !acceptor.is_open()) {
@@ -154,26 +180,42 @@ asio::awaitable<void> accept(tcp::acceptor& acceptor, const Handler& handler, Se
             continue;
         }
         auto executor = socket.get_executor();
-        asio::co_spawn(executor, serve(beast::tcp_stream(std::move(socket)), handler, limits), asio::detached);
+        asio::co_spawn(executor, serve(beast::tcp_stream(std::move(socket)), state), asio::detached);
     }
 }
 
 }
 
 struct BeastServer::Impl {
-    ServerLimits limits;
-    std::size_t threadCount;
+    ServerState state;
+    std::size_t threadCount = 1;
+    std::chrono::seconds grace{10};
     asio::io_context io;
     std::optional<tcp::acceptor> acceptor;
     std::optional<asio::signal_set> signals;
+    std::optional<asio::steady_timer> drainTimer;
+    std::chrono::steady_clock::time_point deadline;
     std::vector<std::thread> threads;
-    Handler handler;
+    std::vector<std::function<void()>> hooks;
     unsigned short boundPort = 0;
+
+    void checkDrained() {
+        if (state.inFlight == 0 || std::chrono::steady_clock::now() >= deadline) {
+            io.stop();
+            return;
+        }
+        drainTimer->expires_after(std::chrono::milliseconds(25));
+        drainTimer->async_wait([this](const beast::error_code& error) { if (!error) { checkDrained(); } });
+    }
 };
 
-BeastServer::BeastServer(ServerLimits limits, std::size_t threads) : impl(std::make_unique<Impl>()) {
-    impl->limits = limits;
+BeastServer::BeastServer(ServerLimits limits, std::size_t threads, std::size_t workers, std::chrono::seconds grace) : impl(std::make_unique<Impl>()) {
+    impl->state.limits = limits;
     impl->threadCount = threads == 0 ? std::max<std::size_t>(1, std::thread::hardware_concurrency()) : threads;
+    impl->grace = grace;
+    if (workers > 0) {
+        impl->state.workers.emplace(workers);
+    }
 }
 
 BeastServer::~BeastServer() {
@@ -181,7 +223,7 @@ BeastServer::~BeastServer() {
 }
 
 void BeastServer::start(const std::string& host, unsigned short port, Handler handler) {
-    impl->handler = std::move(handler);
+    impl->state.handler = std::move(handler);
     const tcp::endpoint endpoint{asio::ip::make_address(host), port};
     impl->acceptor.emplace(impl->io);
     impl->acceptor->open(endpoint.protocol());
@@ -190,8 +232,8 @@ void BeastServer::start(const std::string& host, unsigned short port, Handler ha
     impl->acceptor->listen(asio::socket_base::max_listen_connections);
     impl->boundPort = impl->acceptor->local_endpoint().port();
     impl->signals.emplace(impl->io, SIGINT, SIGTERM);
-    impl->signals->async_wait([this](const beast::error_code& error, int) { if (!error) { impl->io.stop(); } });
-    asio::co_spawn(impl->io, accept(*impl->acceptor, impl->handler, impl->limits), asio::detached);
+    impl->signals->async_wait([this](const beast::error_code& error, int) { if (!error) { shutdown(); } });
+    asio::co_spawn(impl->io, accept(*impl->acceptor, impl->state), asio::detached);
     for (std::size_t i = 0; i < impl->threadCount; ++i) {
         impl->threads.emplace_back([this] { impl->io.run(); });
     }
@@ -203,15 +245,51 @@ void BeastServer::wait() {
             thread.join();
         }
     }
+    impl->threads.clear();
+    if (impl->state.workers) {
+        impl->state.workers->join();
+    }
 }
 
 void BeastServer::stop() {
     impl->io.stop();
+    if (impl->state.workers) {
+        impl->state.workers->stop();
+    }
     wait();
 }
 
 unsigned short BeastServer::port() const {
     return impl->boundPort;
+}
+
+void BeastServer::onShutdown(std::function<void()> hook) {
+    impl->hooks.push_back(std::move(hook));
+}
+
+void BeastServer::shutdown() {
+    asio::post(impl->io, [this] {
+        if (impl->state.draining.exchange(true)) {
+            return;
+        }
+        beast::error_code ignored;
+        if (impl->acceptor) {
+            impl->acceptor->close(ignored);
+        }
+        if (impl->signals) {
+            impl->signals->cancel(ignored);
+        }
+        for (const auto& hook : impl->hooks) {
+            try {
+                hook();
+            } catch (const std::exception& error) {
+                Log::error(std::string("Shutdown hook failed: ") + error.what());
+            }
+        }
+        impl->deadline = std::chrono::steady_clock::now() + impl->grace;
+        impl->drainTimer.emplace(impl->io);
+        impl->checkDrained();
+    });
 }
 
 }

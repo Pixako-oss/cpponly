@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <format>
 #include <limits>
+#include <unordered_map>
 
 namespace only::db {
 
@@ -77,8 +78,43 @@ Result toResult(const mysql::results& results) {
 }
 
 struct MySqlConnection::Impl {
+    static constexpr std::size_t statementLimit = 256;
+
     asio::io_context io;
     mysql::tcp_connection connection{io.get_executor()};
+    std::unordered_map<std::string, mysql::statement> statements;
+
+    mysql::statement prepared(const std::string& sql) {
+        if (const auto found = statements.find(sql); found != statements.end()) {
+            return found->second;
+        }
+        if (statements.size() >= statementLimit) {
+            closeAll();
+        }
+        auto statement = connection.prepare_statement(sql);
+        statements.emplace(sql, statement);
+        return statement;
+    }
+
+    void discard(const std::string& sql) {
+        const auto found = statements.find(sql);
+        if (found == statements.end()) {
+            return;
+        }
+        boost::system::error_code ignored;
+        mysql::diagnostics diagnostics;
+        connection.close_statement(found->second, ignored, diagnostics);
+        statements.erase(found);
+    }
+
+    void closeAll() {
+        for (auto& [sql, statement] : statements) {
+            boost::system::error_code ignored;
+            mysql::diagnostics diagnostics;
+            connection.close_statement(statement, ignored, diagnostics);
+        }
+        statements.clear();
+    }
 };
 
 MySqlConnection::MySqlConnection(const MySqlOptions& options) : impl(std::make_unique<Impl>()) {
@@ -90,6 +126,7 @@ MySqlConnection::MySqlConnection(const MySqlOptions& options) : impl(std::make_u
 }
 
 MySqlConnection::~MySqlConnection() {
+    impl->closeAll();
     boost::system::error_code ignored;
     mysql::diagnostics diagnostics;
     impl->connection.close(ignored, diagnostics);
@@ -101,7 +138,7 @@ Result MySqlConnection::run(const std::string& sql, const std::vector<Value>& pa
         impl->connection.execute(sql, results);
         return toResult(results);
     }
-    auto statement = impl->connection.prepare_statement(sql);
+    auto statement = impl->prepared(sql);
     std::vector<mysql::field> fields;
     fields.reserve(params.size());
     for (const auto& value : params) {
@@ -111,12 +148,9 @@ Result MySqlConnection::run(const std::string& sql, const std::vector<Value>& pa
     try {
         impl->connection.execute(statement.bind(views.begin(), views.end()), results);
     } catch (...) {
-        boost::system::error_code ignored;
-        mysql::diagnostics diagnostics;
-        impl->connection.close_statement(statement, ignored, diagnostics);
+        impl->discard(sql);
         throw;
     }
-    impl->connection.close_statement(statement);
     return toResult(results);
 }
 

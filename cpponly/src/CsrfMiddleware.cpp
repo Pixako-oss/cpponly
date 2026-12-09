@@ -19,6 +19,7 @@ Response CsrfMiddleware::handle(Request& request, const Next& next) {
         session->put("_csrf", *token);
     }
     request.setAttribute("csrf_token", *token);
+    request.shared()["csrf_token"] = *token;
     if (isSafe(request.method())) {
         return next(request);
     }

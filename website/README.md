@@ -20,7 +20,7 @@ Put the key from `openssl rand -hex 32` into `APP_KEY` in `.env`.
 
 Then open http://127.0.0.1:8080. Open it in two windows and press Click to see live updates.
 
-For the guestbook, fill in the `DB_*` keys in `.env` and run `only migrate`.
+For the guestbook and accounts (register, sign in, account page), fill in the `DB_*` keys in `.env` and run `only migrate`. Add `SESSION_DRIVER=database` to keep sessions in MySQL across restarts.
 
 The build uses an installed cpponly (`find_package(cpponly)`) when one is available, and otherwise builds `../cpponly` as a subdirectory.
 

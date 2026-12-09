@@ -5,13 +5,30 @@
 
 #include "Routes.hpp"
 
+namespace {
+
+std::shared_ptr<only::SessionStore> sessionStore(const only::Config& config) {
+    const auto lifetime = std::chrono::minutes(config.getInt("SESSION_LIFETIME", 120));
+    if (config.get("SESSION_DRIVER") == "database" && !config.get("DB_DATABASE").empty()) {
+        auto store = std::make_shared<only::db::MySqlSessionStore>(only::db::Database::mysql(config), lifetime);
+        store->createTable();
+        return store;
+    }
+    return std::make_shared<only::MemorySessionStore>(lifetime);
+}
+
+}
+
 int main(int argc, char** argv) {
     try {
         const std::filesystem::path root = argc > 1 ? std::filesystem::path(argv[1]) : std::filesystem::current_path();
         only::App app(only::Config::load(root));
+        if (app.config().getBool("ACCESS_LOG", true)) {
+            app.use(std::make_shared<only::AccessLogMiddleware>());
+        }
         app.use(std::make_shared<only::SecureHeadersMiddleware>());
         app.use(std::make_shared<only::StaticFilesMiddleware>(app.config().root() / "public"));
-        app.use(std::make_shared<only::SessionMiddleware>(std::make_shared<only::MemorySessionStore>(), only::Signer(app.config().require("APP_KEY")), app.config().isProduction()));
+        app.use(std::make_shared<only::SessionMiddleware>(sessionStore(app.config()), only::Signer(app.config().require("APP_KEY")), app.config().isProduction()));
         app.use(std::make_shared<only::CsrfMiddleware>());
         app.enableLive();
         website::registerServices(app);

@@ -2,7 +2,10 @@ find_package(Catch2 3 REQUIRED)
 
 add_executable(cpponly_tests
     AppTest.cpp
+    AuthTest.cpp
+    CacheTest.cpp
     ConfigTest.cpp
+    FormsTest.cpp
     LiveTest.cpp
     MiddlewareTest.cpp
     ModelTest.cpp

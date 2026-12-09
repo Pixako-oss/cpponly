@@ -53,6 +53,10 @@ const std::string& Response::body() const {
     return content;
 }
 
+std::string Response::takeBody() {
+    return std::move(content);
+}
+
 void Response::setBody(std::string value) {
     content = std::move(value);
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cctype>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <set>
@@ -11,6 +12,7 @@
 #include "cpponly/HttpError.hpp"
 #include "cpponly/Request.hpp"
 #include "cpponly/db/Database.hpp"
+#include "cpponly/db/Page.hpp"
 #include "cpponly/db/Query.hpp"
 
 namespace only::db {
@@ -92,6 +94,27 @@ public:
 
     std::int64_t count() const {
         return query.count(*executor);
+    }
+
+    Page<Derived> paginate(std::int64_t page, std::int64_t perPage = 15) const {
+        Page<Derived> result;
+        result.perPage = std::clamp<std::int64_t>(perPage, 1, 500);
+        result.total = count();
+        result.page = std::clamp<std::int64_t>(page, 1, std::max<std::int64_t>(1, (result.total + result.perPage - 1) / result.perPage));
+        auto copy = query;
+        for (auto& row : copy.limit(result.perPage).offset((result.page - 1) * result.perPage).get(*executor)) {
+            result.items.emplace_back(Derived::fromDatabase(std::move(row)));
+        }
+        return result;
+    }
+
+    Page<Derived> paginate(const Request& request, std::int64_t perPage = 15) const {
+        const auto value = request.query("page");
+        std::int64_t page = 1;
+        if (value && !value->empty() && value->size() < 12 && std::all_of(value->begin(), value->end(), [](unsigned char c) { return std::isdigit(c); })) {
+            page = std::stoll(*value);
+        }
+        return paginate(page, perPage);
     }
 
     std::uint64_t update(const Row& values) const {
@@ -297,6 +320,25 @@ public:
 
     Value key() const {
         return (*this)[keyName()];
+    }
+
+    template <class Related>
+    ModelQuery<Related> hasMany(const std::string& foreignKey, Executor& executor = Database::instance()) const {
+        return Related::where(foreignKey, key(), executor);
+    }
+
+    template <class Related>
+    std::optional<Related> hasOne(const std::string& foreignKey, Executor& executor = Database::instance()) const {
+        return Related::where(foreignKey, key(), executor).first();
+    }
+
+    template <class Related>
+    std::optional<Related> belongsTo(const std::string& foreignKey, Executor& executor = Database::instance()) const {
+        const auto& value = (*this)[foreignKey];
+        if (Values::isNull(value)) {
+            return std::nullopt;
+        }
+        return Related::find(value, executor);
     }
 
     nlohmann::json toJson() const {

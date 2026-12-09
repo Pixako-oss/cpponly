@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "cpponly/HttpError.hpp"
 #include "cpponly/Request.hpp"
 #include "cpponly/UrlCodec.hpp"
 
@@ -35,15 +36,20 @@ TEST_CASE("cookies are parsed from the cookie header") {
     REQUIRE_FALSE(request.cookie("missing").has_value());
 }
 
-TEST_CASE("form input is read only from urlencoded bodies") {
+TEST_CASE("form input is read from urlencoded and json bodies") {
     only::Request form("POST", "/");
     form.setHeader("Content-Type", "application/x-www-form-urlencoded");
     form.setBody("name=Ada+Lovelace&_token=x");
     REQUIRE(form.input("name") == "Ada Lovelace");
     only::Request json("POST", "/");
     json.setHeader("Content-Type", "application/json");
-    json.setBody("name=Ada");
-    REQUIRE_FALSE(json.input("name").has_value());
+    json.setBody(R"({"name":"Ada","age":36})");
+    REQUIRE(json.input("name") == "Ada");
+    REQUIRE(json.input("age") == "36");
+    only::Request broken("POST", "/");
+    broken.setHeader("Content-Type", "application/json");
+    broken.setBody("name=Ada");
+    REQUIRE_THROWS_AS(broken.input("name"), only::HttpError);
 }
 
 TEST_CASE("url decoding leaves invalid escapes alone") {

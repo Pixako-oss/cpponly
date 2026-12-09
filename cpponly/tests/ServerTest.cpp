@@ -1,6 +1,9 @@
 #include <boost/asio.hpp>
 #include <boost/beast.hpp>
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <future>
+#include <thread>
 
 #include "cpponly/App.hpp"
 #include "cpponly/BeastServer.hpp"
@@ -61,4 +64,41 @@ TEST_CASE("the Beast server serves the app over real HTTP") {
     REQUIRE(tooLarge.result_int() == 413);
 
     server.stop();
+}
+
+TEST_CASE("handlers run on the worker pool and see the client address") {
+    only::App app(only::Config::fromMap({{"APP_ENV", "production"}}, CPPONLY_FIXTURES));
+    std::atomic<std::thread::id> handlerThread;
+    app.router().get("/ip", [&handlerThread](only::Request& request) { handlerThread = std::this_thread::get_id(); return only::Response::text(request.remoteAddress()); });
+    only::BeastServer server({}, 1, 2);
+    server.start("127.0.0.1", 0, [&app](only::Request& request) { return app.handle(request); });
+    REQUIRE(send(server.port(), http::verb::get, "/ip").body() == "127.0.0.1");
+    REQUIRE(handlerThread.load() != std::this_thread::get_id());
+    server.stop();
+}
+
+TEST_CASE("graceful shutdown finishes in-flight requests and runs hooks") {
+    only::App app(only::Config::fromMap({{"APP_ENV", "production"}}, CPPONLY_FIXTURES));
+    app.router().get("/slow", [](only::Request&) { std::this_thread::sleep_for(std::chrono::milliseconds(300)); return only::Response::text("done"); });
+    only::BeastServer server({}, 2, 2, std::chrono::seconds(5));
+    std::atomic<bool> hookRan = false;
+    server.onShutdown([&hookRan] { hookRan = true; });
+    server.start("127.0.0.1", 0, [&app](only::Request& request) { return app.handle(request); });
+    const auto port = server.port();
+    auto pending = std::async(std::launch::async, [port] { return send(port, http::verb::get, "/slow"); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    const auto started = std::chrono::steady_clock::now();
+    server.shutdown();
+    server.wait();
+    const auto response = pending.get();
+    REQUIRE(response.result_int() == 200);
+    REQUIRE(response.body() == "done");
+    REQUIRE_FALSE(response.keep_alive());
+    REQUIRE(hookRan);
+    REQUIRE(std::chrono::steady_clock::now() - started < std::chrono::seconds(3));
+    boost::asio::io_context io;
+    tcp::socket socket(io);
+    boost::system::error_code error;
+    socket.connect({boost::asio::ip::make_address("127.0.0.1"), port}, error);
+    REQUIRE(error);
 }

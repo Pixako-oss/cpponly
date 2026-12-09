@@ -13,3 +13,11 @@ input, button { font-size: 1em; padding: 0.4em 0.8em; }
 .messages { list-style: none; padding: 0; }
 .messages li { padding: 0.3em 0; border-bottom: 1px solid #eee; }
 .count { font-size: 2em; font-weight: bold; }
+.auth { min-width: 360px; }
+.auth label { display: block; margin: 0.8em 0 0.2em; }
+.auth input { display: block; width: 100%; box-sizing: border-box; margin-top: 0.3em; }
+.error { color: #c0392b; font-size: 0.9em; margin: 0.3em 0 0; }
+.flash { background: #e8f6ec; color: #1e7b3a; padding: 0.6em 0.8em; border-radius: 6px; }
+.nav { position: fixed; top: 1em; right: 1.5em; }
+.nav form { display: inline; margin: 0; }
+.pager a { margin: 0 0.5em; }
