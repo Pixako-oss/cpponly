@@ -11,6 +11,10 @@ void Log::info(std::string_view message) {
     write("INFO", message);
 }
 
+void Log::warning(std::string_view message) {
+    write("WARNING", message);
+}
+
 void Log::error(std::string_view message) {
     write("ERROR", message);
 }

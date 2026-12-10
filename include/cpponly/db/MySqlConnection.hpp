@@ -25,6 +25,8 @@ public:
 
 private:
     struct Impl;
+
+    Result execute(const std::string& sql, const std::vector<Value>& params);
     std::unique_ptr<Impl> impl;
 };
 

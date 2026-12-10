@@ -4,6 +4,7 @@
 #include "cpponly/Config.hpp"
 #include "cpponly/db/Database.hpp"
 #include "cpponly/db/Model.hpp"
+#include "cpponly/db/MySqlConnection.hpp"
 #include "cpponly/db/MySqlSessionStore.hpp"
 
 namespace {
@@ -145,4 +146,19 @@ TEST_CASE("sessions persist in MySQL across store instances", "[mysql]") {
     shortLived.save(expired);
     REQUIRE_FALSE(store.load("old"));
     db->run("DROP TABLE cpponly_sessions");
+}
+
+TEST_CASE("failed MySQL logins say who connected where") {
+    only::db::MySqlOptions options;
+    options.host = "127.0.0.1";
+    options.port = 1;
+    options.database = "acs";
+    options.username = "root";
+    try {
+        only::db::MySqlConnection connection(options);
+        FAIL("connecting to a closed port must fail");
+    } catch (const std::runtime_error& error) {
+        const std::string message = error.what();
+        REQUIRE(message.find("root to 127.0.0.1:1, database acs, with an empty password") != std::string::npos);
+    }
 }

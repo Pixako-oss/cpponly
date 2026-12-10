@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <format>
 #include <limits>
+#include <stdexcept>
 #include <unordered_map>
 
 namespace only::db {
@@ -14,6 +15,11 @@ namespace mysql = boost::mysql;
 namespace asio = boost::asio;
 
 namespace {
+
+std::string describe(const mysql::error_with_diagnostics& error) {
+    const auto server = error.get_diagnostics().server_message();
+    return server.empty() ? error.code().message() : std::string(server);
+}
 
 Value toValue(mysql::field_view field) {
     switch (field.kind()) {
@@ -122,7 +128,11 @@ MySqlConnection::MySqlConnection(const MySqlOptions& options) : impl(std::make_u
     const auto endpoints = resolver.resolve(options.host, std::to_string(options.port));
     mysql::handshake_params params(options.username, options.password, options.database);
     impl->connection.set_meta_mode(mysql::metadata_mode::full);
-    impl->connection.connect(*endpoints.begin(), params);
+    try {
+        impl->connection.connect(*endpoints.begin(), params);
+    } catch (const mysql::error_with_diagnostics& error) {
+        throw std::runtime_error(std::format("MySQL login as {} to {}:{}, database {}, with {} password failed: {}", options.username, options.host, options.port, options.database, options.password.empty() ? "an empty" : "a", describe(error)));
+    }
 }
 
 MySqlConnection::~MySqlConnection() {
@@ -133,6 +143,14 @@ MySqlConnection::~MySqlConnection() {
 }
 
 Result MySqlConnection::run(const std::string& sql, const std::vector<Value>& params) {
+    try {
+        return execute(sql, params);
+    } catch (const mysql::error_with_diagnostics& error) {
+        throw std::runtime_error("MySQL query failed: " + describe(error));
+    }
+}
+
+Result MySqlConnection::execute(const std::string& sql, const std::vector<Value>& params) {
     mysql::results results;
     if (params.empty()) {
         impl->connection.execute(sql, results);

@@ -4,13 +4,21 @@
 #include <stdexcept>
 
 #include "cpponly/DotEnv.hpp"
+#include "cpponly/Log.hpp"
 
 namespace only {
 
 Config::Config(std::unordered_map<std::string, std::string> values, std::filesystem::path root) : values(std::move(values)), rootPath(std::filesystem::absolute(std::move(root)).lexically_normal()) {}
 
 Config Config::load(const std::filesystem::path& root) {
-    return Config(DotEnv::parseFile(root / ".env"), root);
+    auto values = DotEnv::parseFile(root / ".env");
+    for (const auto& [key, value] : values) {
+        const char* environment = std::getenv(key.c_str());
+        if (environment != nullptr && value != environment) {
+            Log::warning(key + " is set in the environment, which overrides the value in .env");
+        }
+    }
+    return Config(std::move(values), root);
 }
 
 Config Config::fromMap(std::unordered_map<std::string, std::string> values, std::filesystem::path root) {
