@@ -18,7 +18,7 @@ add_executable(cpponly_tests
     SignerTest.cpp
     ViewTest.cpp
 )
-target_link_libraries(cpponly_tests PRIVATE cpponly::cpponly Catch2::Catch2WithMain Boost::headers)
+target_link_libraries(cpponly_tests PRIVATE cpponly::cpponly Catch2::Catch2WithMain ${CPPONLY_BOOST_LIBRARIES})
 target_compile_definitions(cpponly_tests PRIVATE CPPONLY_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 include(Catch)
