@@ -1,0 +1,32 @@
+{
+  // --- CMake Tools: use the "dev" preset, same as run.sh ---
+  "cmake.useCMakePresets": "always",
+  "cmake.configureOnOpen": true,
+  "cmake.buildDirectory": "${workspaceFolder}/build/dev",
+  // Copy compile_commands.json to the workspace root so any tool can find it
+  "cmake.copyCompileCommands": "${workspaceFolder}/compile_commands.json",
+
+  // --- clangd as the language server; turn off Microsoft IntelliSense so they don't fight ---
+  "C_Cpp.intelliSenseEngine": "disabled",
+  "C_Cpp.autocomplete": "disabled",
+  "C_Cpp.errorSquiggles": "disabled",
+
+  "clangd.path": "clangd",
+  "clangd.arguments": [
+    "--compile-commands-dir=${workspaceFolder}/build/dev",
+    // NixOS: let clangd ask the Nix-wrapped compiler for its system include paths
+    // (fixes "'iostream' file not found", missing Boost/OpenSSL headers, etc.)
+    "--query-driver=/nix/store/*/bin/*,/run/current-system/sw/bin/*",
+    "--background-index",
+    "--header-insertion=never",
+    "--clang-tidy"
+  ],
+  "clangd.checkUpdates": false,
+
+  "files.associations": {
+    "*.inja": "html"
+  },
+  "files.exclude": {
+    "build/": true
+  }
+}
