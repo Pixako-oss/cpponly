@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(cpponly VERSION 0.3.1 LANGUAGES CXX)
+project(cpponly VERSION 0.4.0 LANGUAGES CXX)
 
 option(CPPONLY_BUILD_TESTS "Build the cpponly test suite" ${PROJECT_IS_TOP_LEVEL})
 option(CPPONLY_INSTALL "Generate the cpponly install and package config" ${PROJECT_IS_TOP_LEVEL})
@@ -57,9 +57,18 @@ add_library(cpponly
     src/db/Database.cpp
     src/db/Identifier.cpp
     src/db/MySqlConnection.cpp
+    src/db/MySqlJobStore.cpp
     src/db/MySqlSessionStore.cpp
     src/db/Query.cpp
     src/db/Value.cpp
+    src/jobs/CronExpression.cpp
+    src/jobs/JobRecord.cpp
+    src/jobs/MemoryJobStore.cpp
+    src/jobs/Queue.cpp
+    src/jobs/Registry.cpp
+    src/jobs/Schedule.cpp
+    src/jobs/Time.cpp
+    src/jobs/Worker.cpp
     src/live/Broadcaster.cpp
     src/live/EventStream.cpp
     src/live/LiveReload.cpp

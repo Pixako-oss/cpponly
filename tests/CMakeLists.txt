@@ -7,6 +7,7 @@ add_executable(cpponly_tests
     ConfigTest.cpp
     FormsTest.cpp
     HardeningTest.cpp
+    JobsTest.cpp
     LiveTest.cpp
     MiddlewareTest.cpp
     ModelTest.cpp
