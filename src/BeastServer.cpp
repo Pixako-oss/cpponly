@@ -3,11 +3,13 @@
 #include <boost/asio.hpp>
 #include <boost/beast.hpp>
 #include <atomic>
+#include <fstream>
 #include <functional>
 #include <optional>
 #include <thread>
 #include <vector>
 
+#include "cpponly/Bytes.hpp"
 #include "cpponly/Log.hpp"
 #include "cpponly/live/EventStream.hpp"
 
@@ -20,12 +22,12 @@ using tcp = asio::ip::tcp;
 
 namespace {
 
-Request toRequest(const http::request<http::string_body>& message) {
+Request toRequest(http::request<http::string_body>& message) {
     Request request(std::string(message.method_string()), std::string(message.target()));
     for (const auto& field : message) {
         request.addHeader(std::string(field.name_string()), std::string(field.value()));
     }
-    request.setBody(message.body());
+    request.setBody(std::move(message.body()));
     return request;
 }
 
@@ -44,12 +46,12 @@ http::response<http::string_body> toMessage(Response response, unsigned version,
     return message;
 }
 
-Response limitError(const beast::error_code& error) {
+Response limitError(const beast::error_code& error, ServerLimits limits) {
     if (error == http::error::body_limit) {
-        return Response::text("Payload Too Large", 413);
+        return Response::text("Payload Too Large: the request body is over the server limit of " + Bytes::format(limits.bodyBytes) + " (MAX_BODY_BYTES)", 413);
     }
     if (error == http::error::header_limit) {
-        return Response::text("Request Header Fields Too Large", 431);
+        return Response::text("Request Header Fields Too Large: the headers are over the server limit of " + Bytes::format(limits.headerBytes) + " (MAX_HEADER_BYTES)", 431);
     }
     return Response::text("Bad Request", 400);
 }
@@ -106,6 +108,58 @@ asio::awaitable<void> streamEvents(beast::tcp_stream& stream, const Response& re
     events->close();
 }
 
+template <typename Parser>
+asio::awaitable<beast::error_code> readRequest(beast::tcp_stream& stream, beast::flat_buffer& buffer, Parser& parser, ServerLimits limits) {
+    stream.expires_after(limits.timeout);
+    auto [error, bytes] = co_await http::async_read_header(stream, buffer, parser, asio::as_tuple(asio::use_awaitable));
+    while (!error && !parser.is_done()) {
+        stream.expires_after(limits.timeout);
+        std::tie(error, bytes) = co_await http::async_read_some(stream, buffer, parser, asio::as_tuple(asio::use_awaitable));
+    }
+    co_return error;
+}
+
+asio::awaitable<bool> streamFile(beast::tcp_stream& stream, const Response& response, unsigned version, bool keepAlive, bool head, ServerLimits limits) {
+    const auto& body = *response.fileBody();
+    std::ifstream input(body.path, std::ios::binary);
+    input.seekg(static_cast<std::streamoff>(body.offset));
+    if (!input) {
+        auto message = toMessage(Response::text("Not Found", 404), version, keepAlive, head);
+        stream.expires_after(limits.timeout);
+        auto [error, written] = co_await http::async_write(stream, message, asio::as_tuple(asio::use_awaitable));
+        co_return !error;
+    }
+    http::response<http::empty_body> message{static_cast<http::status>(response.status()), version};
+    for (const auto& [name, value] : response.headers()) {
+        message.insert(name, value);
+    }
+    message.set(http::field::server, "cpponly");
+    message.keep_alive(keepAlive);
+    message.content_length(body.length);
+    http::response_serializer<http::empty_body> serializer{message};
+    stream.expires_after(limits.timeout);
+    auto [headError, headBytes] = co_await http::async_write_header(stream, serializer, asio::as_tuple(asio::use_awaitable));
+    if (headError || head) {
+        co_return !headError;
+    }
+    std::vector<char> chunk(256 * 1024);
+    auto remaining = body.length;
+    while (remaining > 0) {
+        input.read(chunk.data(), static_cast<std::streamsize>(std::min<std::uint64_t>(remaining, chunk.size())));
+        const auto count = static_cast<std::size_t>(std::max<std::streamsize>(input.gcount(), 0));
+        if (count == 0) {
+            co_return false;
+        }
+        stream.expires_after(limits.timeout);
+        auto [writeError, written] = co_await asio::async_write(stream, asio::buffer(chunk.data(), count), asio::as_tuple(asio::use_awaitable));
+        if (writeError) {
+            co_return false;
+        }
+        remaining -= count;
+    }
+    co_return true;
+}
+
 struct ServerState {
     Handler handler;
     ServerLimits limits;
@@ -120,6 +174,7 @@ asio::awaitable<Response> runOnWorkers(ServerState& state, Request& request) {
 
 asio::awaitable<void> serve(beast::tcp_stream stream, ServerState& state) {
     beast::flat_buffer buffer;
+    buffer.reserve(64 * 1024);
     beast::error_code addressError;
     const auto remote = stream.socket().remote_endpoint(addressError);
     const auto address = addressError ? std::string() : remote.address().to_string();
@@ -128,13 +183,12 @@ asio::awaitable<void> serve(beast::tcp_stream stream, ServerState& state) {
         http::request_parser<http::string_body> parser;
         parser.header_limit(static_cast<std::uint32_t>(limits.headerBytes));
         parser.body_limit(limits.bodyBytes);
-        stream.expires_after(limits.timeout);
-        auto [readError, readBytes] = co_await http::async_read(stream, buffer, parser, asio::as_tuple(asio::use_awaitable));
+        const auto readError = co_await readRequest(stream, buffer, parser, limits);
         if (readError == http::error::end_of_stream || readError == beast::error::timeout || readError == asio::error::eof || readError == asio::error::connection_reset || readError == asio::error::operation_aborted) {
             break;
         }
         if (readError) {
-            auto message = toMessage(limitError(readError), 11, false, false);
+            auto message = toMessage(limitError(readError, limits), 11, false, false);
             co_await http::async_write(stream, message, asio::as_tuple(asio::use_awaitable));
             break;
         }
@@ -158,6 +212,14 @@ asio::awaitable<void> serve(beast::tcp_stream stream, ServerState& state) {
             break;
         }
         const bool keepAlive = request.keep_alive() && !state.draining;
+        if (response.fileBody()) {
+            const bool sent = co_await streamFile(stream, response, request.version(), keepAlive, request.method() == http::verb::head, limits);
+            --state.inFlight;
+            if (!sent || !keepAlive) {
+                break;
+            }
+            continue;
+        }
         auto message = toMessage(std::move(response), request.version(), keepAlive, request.method() == http::verb::head);
         stream.expires_after(limits.timeout);
         auto [writeError, writeBytes] = co_await http::async_write(stream, message, asio::as_tuple(asio::use_awaitable));

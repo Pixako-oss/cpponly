@@ -117,8 +117,8 @@ std::string App::backPath(const Request& request) {
 
 void App::listen() {
     ServerLimits limits;
-    limits.bodyBytes = static_cast<std::size_t>(settings.getInt("MAX_BODY_BYTES", 1024 * 1024));
-    limits.headerBytes = static_cast<std::size_t>(settings.getInt("MAX_HEADER_BYTES", 8 * 1024));
+    limits.bodyBytes = static_cast<std::size_t>(settings.getBytes("MAX_BODY_BYTES", 1024 * 1024));
+    limits.headerBytes = static_cast<std::size_t>(settings.getBytes("MAX_HEADER_BYTES", 8 * 1024));
     limits.timeout = std::chrono::seconds(settings.getInt("REQUEST_TIMEOUT", 30));
     BeastServer server(limits, static_cast<std::size_t>(settings.getInt("APP_THREADS", 0)), static_cast<std::size_t>(settings.getInt("WORKER_THREADS", 0)), std::chrono::seconds(settings.getInt("SHUTDOWN_GRACE", 10)));
     listen(server);

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(cpponly VERSION 0.4.0 LANGUAGES CXX)
+project(cpponly VERSION 0.5.0 LANGUAGES CXX)
 
 option(CPPONLY_BUILD_TESTS "Build the cpponly test suite" ${PROJECT_IS_TOP_LEVEL})
 option(CPPONLY_INSTALL "Generate the cpponly install and package config" ${PROJECT_IS_TOP_LEVEL})
@@ -32,6 +32,7 @@ add_library(cpponly
     src/Auth.cpp
     src/BeastServer.cpp
     src/Clock.cpp
+    src/Bytes.cpp
     src/Config.cpp
     src/Cookie.cpp
     src/CsrfMiddleware.cpp
@@ -69,6 +70,8 @@ add_library(cpponly
     src/jobs/Schedule.cpp
     src/jobs/Time.cpp
     src/jobs/Worker.cpp
+    src/uploads/ChunkedUploads.cpp
+    src/uploads/CompletedUpload.cpp
     src/live/Broadcaster.cpp
     src/live/EventStream.cpp
     src/live/LiveReload.cpp

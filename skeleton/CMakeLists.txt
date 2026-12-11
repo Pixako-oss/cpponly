@@ -12,7 +12,7 @@ set(CPPONLY_GIT_TAG "main" CACHE STRING "cpponly branch, tag or commit to downlo
 if(EXISTS "${CPPONLY_SOURCE_DIR}/CMakeLists.txt")
     add_subdirectory(${CPPONLY_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/cpponly EXCLUDE_FROM_ALL)
 else()
-    find_package(cpponly 0.4 CONFIG QUIET)
+    find_package(cpponly 0.5 CONFIG QUIET)
     if(NOT cpponly_FOUND)
         message(STATUS "cpponly not found, downloading ${CPPONLY_GIT_URL} at ${CPPONLY_GIT_TAG}")
         include(FetchContent)

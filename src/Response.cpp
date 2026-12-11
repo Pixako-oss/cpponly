@@ -37,6 +37,12 @@ Response Response::eventStream(std::shared_ptr<live::EventStream> stream) {
     return response;
 }
 
+Response Response::file(FileBody body, std::string contentType, int status) {
+    Response response(status, "", std::move(contentType));
+    response.attachment = std::move(body);
+    return response;
+}
+
 const std::shared_ptr<live::EventStream>& Response::stream() const {
     return events;
 }
@@ -97,6 +103,14 @@ Response& Response::cookie(const Cookie& value) {
 
 bool Response::sameName(const std::string& left, const std::string& right) {
     return std::equal(left.begin(), left.end(), right.begin(), right.end(), [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); });
+}
+
+const std::optional<FileBody>& Response::fileBody() const {
+    return attachment;
+}
+
+std::uint64_t Response::contentLength() const {
+    return attachment ? attachment->length : content.size();
 }
 
 }

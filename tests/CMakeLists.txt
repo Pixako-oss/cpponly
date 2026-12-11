@@ -16,6 +16,7 @@ add_executable(cpponly_tests
     RequestTest.cpp
     RouterTest.cpp
     ServerTest.cpp
+    UploadsTest.cpp
     SignerTest.cpp
     ViewTest.cpp
 )

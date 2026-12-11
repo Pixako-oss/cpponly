@@ -1,6 +1,6 @@
 {
   "name": "cpponly",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Small C++ web framework, successor of Phponly",
   "builtin-baseline": "cdf9806d2285c3a1894247ee2f53172f75f315e8",
   "dependencies": [

@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <stdexcept>
 
+#include "cpponly/Bytes.hpp"
 #include "cpponly/DotEnv.hpp"
 #include "cpponly/Log.hpp"
 
@@ -49,6 +50,18 @@ int Config::getInt(const std::string& key, int fallback) const {
         return std::stoi(*value);
     } catch (const std::exception&) {
         throw std::runtime_error("Config key " + key + " must be an integer");
+    }
+}
+
+std::uint64_t Config::getBytes(const std::string& key, std::uint64_t fallback) const {
+    const auto value = find(key);
+    if (!value || value->empty()) {
+        return fallback;
+    }
+    try {
+        return Bytes::parse(*value);
+    } catch (const std::exception&) {
+        throw std::runtime_error("Config key " + key + " must be a size like 1048576, 64M or 50G");
     }
 }
 

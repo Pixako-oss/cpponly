@@ -4,6 +4,7 @@
 #include "cpponly/App.hpp"
 #include "cpponly/Auth.hpp"
 #include "cpponly/BeastServer.hpp"
+#include "cpponly/Bytes.hpp"
 #include "cpponly/Config.hpp"
 #include "cpponly/Container.hpp"
 #include "cpponly/CsrfMiddleware.hpp"
@@ -31,4 +32,5 @@
 #include "cpponly/jobs/MemoryJobStore.hpp"
 #include "cpponly/jobs/Queue.hpp"
 #include "cpponly/jobs/Worker.hpp"
+#include "cpponly/uploads/ChunkedUploads.hpp"
 #include "cpponly/live/Broadcaster.hpp"

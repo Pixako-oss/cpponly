@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -15,6 +16,7 @@ public:
     std::optional<std::string> find(const std::string& key) const;
     std::string get(const std::string& key, const std::string& fallback = "") const;
     int getInt(const std::string& key, int fallback) const;
+    std::uint64_t getBytes(const std::string& key, std::uint64_t fallback) const;
     bool getBool(const std::string& key, bool fallback) const;
     std::string require(const std::string& key) const;
     const std::filesystem::path& root() const;
